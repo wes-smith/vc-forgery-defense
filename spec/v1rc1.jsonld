@@ -1,0 +1,46 @@
+{
+  "@context": {
+    "@protected": true,
+    "id":   "@id",
+    "type": "@type",
+    "fl": "https://w3id.org/vc-forgery-defense#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+
+    "FingerprintListCredential": "fl:FingerprintListCredential",
+    "FingerprintList":           "fl:FingerprintList",
+    "FingerprintListEntry":          "fl:FingerprintListEntry",
+
+    "fingerprintData": {
+      "@id": "fl:fingerprintData"
+    },
+
+    "fingerprintSeed": {
+      "@id": "fl:fingerprintSeed"
+    },
+
+    "encodedFingerprints": {
+      "@id": "fl:encodedFingerprints",
+      "@type": "https://w3id.org/security#multibase"
+    },
+
+    "fingerprintLength": {
+      "@id":   "fl:fingerprintLength",
+      "@type": "xsd:integer"
+    },
+
+    "fingerprintCount": {
+      "@id":   "fl:fingerprintCount",
+      "@type": "xsd:integer"
+    },
+
+    "fingerprintIndex": {
+      "@id":   "fl:fingerprintIndex",
+      "@type": "xsd:integer"
+    },
+
+    "fingerprintList": {
+      "@id":   "fl:fingerprintList",
+      "@type": "@id"
+    }
+  }
+}
