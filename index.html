@@ -18,7 +18,8 @@
           name:       "Wesley Smith",
           url:        "",
           company:    "Digital Bazaar",
-          companyURL: ""
+          companyURL: "",
+          w3cid: 152091
         }
       ],
       authors: [
@@ -187,7 +188,7 @@
     <h3>Design Goals</h3>
     <ul>
       <li><strong>Anti-forgery.</strong> Distinguish genuinely-issued credentials
-        from forged ones in the event of key compromise</li>
+        from forged ones in the event of key compromise.</li>
       <li><strong>Digital signature independence.</strong> Allow the witness list to be
         signed with a digital signature scheme independent of that used on the credentials it
         covers.</li>
@@ -206,27 +207,23 @@
   <section id="usage-overview" class="informative">
     <h3>Usage Overview</h3>
     <p>
-      At [=verifiable credential=] issuance time, an <a>issuer</a> uses a
-      UUID and a position index to derive a cryptographic witness. A set
-      of these witnesses are packed into an array and published together
-      as a <a>witness list credential</a>. This credential is signed —
-      optionally with a post-quantum algorithm — and
+      At [=verifiable credential=] issuance time, an <a>issuer</a> uses the credential data
+      to create a cryptographic witness. A set of these witnesses are combined with a random
+      seed, packed into an array, and published together as a <a>witness list credential</a>.
+      This credential is signed — optionally with a post-quantum algorithm — and
       published for verifiers to access.
     </p>
     <p>
       At verification time, a <a>verifier</a> obtains the
       <a>witness list credential</a>, re-derives the witness for the
-      credential they are verifying using the published
-      seed and the credential's index, and compares it to the stored value.
-      A mismatch indicates that the credential was not issued by the claimed
-      party.
+      credential they are verifying using the published random
+      seed and the credential data, and compares it to the value stored at the
+      credential's witness index. A mismatch indicates that the credential was
+      not issued by the claimed party.
     </p>
   </section>
 </section>
 
-<!-- =====================================================================
-     CONFORMANCE
-     ===================================================================== -->
 <section id="conformance">
   <p>
     A <dfn>conforming document</dfn> is any concrete expression of the data
@@ -240,9 +237,6 @@
   are consumed.</p>
 </section>
 
-<!-- =====================================================================
-     TERMINOLOGY
-     ===================================================================== -->
 <section id="terminology">
   <h2>Terminology</h2>
   <p>
@@ -268,7 +262,7 @@
     <dd>
       A <a>verifiable credential</a> of type <code>WitnessListCredential</code>
       whose <code>credentialSubject</code> is of type <code>WitnessList</code>
-      and carries the witness list properties directly.
+      and contains the witness list properties.
     </dd>
 
     <dt><dfn class="export">witness list entry</dfn></dt>
@@ -338,9 +332,6 @@
   </dl>
 </section>
 
-<!-- =====================================================================
-     DATA MODEL
-     ===================================================================== -->
 <section id="data-model">
   <h2>Data Model</h2>
 
@@ -481,8 +472,7 @@ encoded and transmitted as bytes.
 {
   "@context": [
     "https://www.w3.org/ns/credentials/v2",
-    "https://w3id.org/vc-forgery-defense/v1rc1",
-    "https://www.w3.org/ns/credentials/status/1"
+    "https://w3id.org/vc-forgery-defense/v1rc1"
   ],
   "id": "https://issuer.example/credentials/1234",
   "type": ["VerifiableCredential", "ExampleDegreeCredential"],
@@ -512,9 +502,6 @@ encoded and transmitted as bytes.
   </section>
 </section>
 
-<!-- =====================================================================
-     ALGORITHMS
-     ===================================================================== -->
 <section id="algorithms">
   <h2>Algorithms</h2>
 
@@ -668,9 +655,6 @@ encoded and transmitted as bytes.
   </section>
 </section>
 
-<!-- =====================================================================
-     USAGE MODES
-     ===================================================================== -->
 <section id="usage-modes">
   <h2>Usage Modes</h2>
 
@@ -765,9 +749,6 @@ encoded and transmitted as bytes.
   </section>
 </section>
 
-<!-- =====================================================================
-     SECURITY CONSIDERATIONS
-     ===================================================================== -->
 <section id="security-considerations">
   <h2>Security Considerations</h2>
 
@@ -902,19 +883,9 @@ the random witness seed each time they update a <a>WitnessListCredential</a>.
       strengthens this guarantee by making the issuer's published history
       non-repudiable.
     </p>
-    <p>
-      This caching requirement is in tension with the seed re-randomization
-      mandated in <a href="#issuer-information-leaks"></a>: it is the
-      <em>specific signed list version</em> that must be preserved, not merely
-      the current <a>witness</a> value, since that value is expected to
-      change on every update.
-    </p>
   </section>
 </section>
 
-<!-- =====================================================================
-     PRIVACY CONSIDERATIONS
-     ===================================================================== -->
 <section id="privacy-considerations">
   <h2>Privacy Considerations</h2>
 
@@ -941,34 +912,15 @@ the random witness seed each time they update a <a>WitnessListCredential</a>.
       capability.
     </p>
   </section>
-
-  <section id="seed-exposure">
-    <h3>Seed Exposure in Explicit Mode</h3>
-    <p>
-      In <a>explicit mode</a>, the URL of the witness list credential is
-      present in the <code>WitnessListEntry</code>
-      <code>witnessListCredential</code> property and is
-      visible to any party who holds the protected credential. Issuers who
-      consider the existence of other credentials sensitive SHOULD restrict
-      access to the witness list or use <a>implicit mode</a>.
-    </p>
-  </section>
 </section>
 
-<!-- =====================================================================
-     JSON-LD CONTEXT
-     ===================================================================== -->
 <section id="context">
   <h2>JSON-LD Context</h2>
   <p>
     This specification defines a JSON-LD context at
     <a href="https://w3id.org/vc-forgery-defense/v1rc1">
       https://w3id.org/vc-forgery-defense/v1rc1
-    </a>. The context defines no namespace prefixes; every term expands to
-    an absolute IRI under
-    <code>https://w3id.org/vc-forgery-defense#</code> (the context document
-    itself remains versioned at the URL above). The context is
-    reproduced below for reference.
+    </a>. The context is reproduced below for reference.
   </p>
   <pre class="example nohighlight" title="Forgery Defense JSON-LD Context (v1rc1)">
 {
