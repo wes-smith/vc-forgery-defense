@@ -8,6 +8,7 @@
     src="https://cdn.jsdelivr.net/gh/w3c/respec-vc@3.4.3/dist/main.js"></script>
   <script class="remove">
     var respecConfig = {
+      group: "vc",
       specStatus:   "ED",
       shortName:    "vc-forgery-defense",
       subtitle:     "An anti-forgery mechanism for Verifiable Credentials using indexed hash witnesses",
@@ -57,6 +58,13 @@
           status:   "REC",
           publisher: "W3C"
         },
+        "VC-DI-QUANTUM-RESISTANT": {
+          title:    "Quantum-Resistant Cryptosuites 1.0",
+          href:     "https://www.w3.org/TR/vc-di-quantum-resistant-1.0/",
+          authors:  ["Manu Sporny", "Dave Longley", "Markus Sabadello"],
+          status:   "REC",
+          publisher: "W3C"
+        },
         "MULTIBASE": {
           title:   "The Multibase Encoding Scheme",
           href:    "https://datatracker.ietf.org/doc/html/draft-multiformats-multibase",
@@ -72,13 +80,9 @@
           href:     "https://www.rfc-editor.org/rfc/rfc4122",
           authors:  ["P. Leach", "M. Mealling", "R. Salz"],
           publisher: "IETF"
-        },
-        "VC-DI-QUANTUM-RESISTANT": {
-          title: "Data Integrity Quantum-Resistant Cryptosuites",
-          href: "https://github.com/w3c/vc-di-quantum-resistant",
-          publisher: "W3C Verifiable Credentials Working Group"
         }
       },
+      xref: ["INFRA", "VC-DATA-MODEL-2.0", "VC-DATA-INTEGRITY", "VC-DI-QUANTUM-RESISTANT-1.0", "VC-BITSTRING-STATUS-LIST"],
       maxTocLevel: 3,
       postProcess: [window.respecVc.createVcExamples]
     };
@@ -91,9 +95,9 @@
 </head>
 <body>
 
-<!-- =====================================================================
-     ABSTRACT
-     ===================================================================== -->
+<section id="sotd">
+</section>
+
 <section id="abstract">
   <p>
     This specification describes a mechanism for <a>issuers</a> of
@@ -109,9 +113,8 @@
     signing key has been compromised by a quantum-capable adversary.
   </p>
   <p>
-    This work is complementary to the
-    <a data-cite="VC-DI-QUANTUM-RESISTANT">Data Integrity Quantum-Resistant
-    Cryptosuites</a> and is motivated by the same threat: compromise of a
+    This work is complementary to the [[[VC-DI-QUANTUM-RESISTANT]]] work
+    and is motivated by the same threat: compromise of a
     conventional signing key by a cryptographically relevant quantum computer.
     Those cryptosuites let issuers secure <em>new</em> proofs with post-quantum
     signatures; this specification lets an issuer establish post-quantum-backed
@@ -122,7 +125,7 @@
   <p>
     The specification defines a data model and algorithms for three usage
     modes: an <a>implicit mode</a> that piggybacks on an existing
-    <a data-cite="VC-BITSTRING-STATUS-LIST">Bitstring Status List</a> without
+    [[[VC-BITSTRING-STATUS-LIST]]] without
     modifying the protected credential; an <a>explicit mode</a> that adds a
     <code>credentialStatus</code> entry to the protected credential; and a
     <a>standalone mode</a> for use cases that define their own index
@@ -145,10 +148,10 @@
   </p>
   <p>
     This specification provides a mechanism similar to
-    <a data-cite="VC-BITSTRING-STATUS-LIST">Bitstring Status List</a>
+    [[[VC-BITSTRING-STATUS-LIST]]]
     that allows an issuer to assert what subset of the credentials issued
     with their private key material they actually issued. This takes the form
-    of a <dfn>witness list</dfn> that the issuer publishes alongside their
+    of a witness list that the issuer publishes alongside their
     credentials. For each credential issued, the issuer computes a short
     cryptographic witness derived from a random seed and the credential's
     position in the list. A verifier who fetches the list can confirm that 
@@ -160,16 +163,15 @@
     signed using a different digital signature algorithm than the credentials
     on the list. Importantly, the witness list may be signed with a
     quantum-resistant digital signature, such as those in the
-    <a data-cite="DI-QUANTUM-SAFE">Quantum-Safe Data Integrity Cryptosuites</a>
-    specification. In this way, an issuer can establish quantum-resistant authenticity
-    for credentials issued with conventional and non-quantum-resistant digital signatures.
+    [[[VC-DI-QUANTUM-RESISTANT]]] specification. In this way, an issuer can
+    establish quantum-resistant authenticity for credentials issued with
+    conventional and non-quantum-resistant digital signatures.
   </p>
   <p>
     This specification is complementary to the
-    <a data-cite="VC-DI-QUANTUM-RESISTANT">Data Integrity Quantum-Resistant
-    Cryptosuites</a>. Both are responses to the same threat — compromise of
-    conventional signing keys, in particular by a cryptographically relevant
-    quantum computer. Quantum-resistant cryptosuites address the threat going
+    [[[VC-DI-QUANTUM-RESISTANT]]]. Both are responses to the same threat —
+    compromise of conventional signing keys, in particular by a cryptographically
+    relevant quantum computer. Quantum-resistant cryptosuites address the threat going
     forward, producing proofs that remain unforgeable in a post-quantum
     setting. A <a>witness list</a> addresses the installed base and the
     transition period: it lets an issuer vouch, under a post-quantum signature,
@@ -302,7 +304,7 @@
 
     <dt><dfn class="export">encoded witnesses</dfn></dt>
     <dd>
-      The <a data-cite="MULTIBASE">multibase</a>-encoded (base64url, prefix
+      The [[[MULTIBASE]]]-encoded (base64url, prefix
       <code>u</code>) packed bit array of all <a>witnesses</a> in a
       <a>witness list</a>, typed as
       <code>https://w3id.org/security#multibase</code> in the JSON-LD context.
@@ -426,7 +428,7 @@ encoded and transmitted as bytes.
 
         <dt><dfn>encodedWitnesses</dfn></dt>
         <dd>
-          REQUIRED. A <a data-cite="MULTIBASE">multibase</a>-encoded string
+          REQUIRED. A [[[MULTIBASE]]]-encoded string
           (base64url, prefix <code>u</code>), typed as
           <code>https://w3id.org/security#multibase</code>, representing the
           packed bit array of all <a>witnesses</a>. The witness for
@@ -449,8 +451,7 @@ encoded and transmitted as bytes.
     </p>
     <p>
       The <code>type</code> of the entry MUST be <code>WitnessListEntry</code>.
-      Following the pattern of
-      <a data-cite="VC-BITSTRING-STATUS-LIST">Bitstring Status List</a>'s
+      Following the pattern of [[[VC-BITSTRING-STATUS-LIST]]]'s
       <code>statusListCredential</code> property, the entry references its
       <a>witness list credential</a> through an explicit
       <code>witnessListCredential</code> property whose value is the URL of
@@ -463,8 +464,7 @@ encoded and transmitted as bytes.
       <dd>
         REQUIRED. A URL that dereferences to the <a>witness list
         credential</a> for this credential. This property is the analogue of
-        <code>statusListCredential</code> in
-        <a data-cite="VC-BITSTRING-STATUS-LIST">Bitstring Status List</a>.
+        <code>statusListCredential</code> in [[[VC-BITSTRING-STATUS-LIST]]].
       </dd>
       <dt><dfn>witnessIndex</dfn></dt>
       <dd>
