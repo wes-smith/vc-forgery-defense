@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
-  <title>Verifiable Credential Fingerprint List</title>
+  <title>Verifiable Credential Forgery Defense</title>
   <script src="https://www.w3.org/Tools/respec/respec-w3c" class="remove" defer></script>
   <script class="remove"
     src="https://cdn.jsdelivr.net/gh/w3c/respec-vc@3.4.3/dist/main.js"></script>
@@ -10,7 +10,7 @@
     var respecConfig = {
       specStatus:   "ED",
       shortName:    "vc-forgery-defense",
-      subtitle:     "An anti-forgery mechanism for Verifiable Credentials using indexed hash fingerprints",
+      subtitle:     "An anti-forgery mechanism for Verifiable Credentials using indexed hash witnesses",
       edDraftURI:   "https://w3id.org/vc-forgery-defense/",
       editors: [
         {
@@ -41,7 +41,7 @@
         }
 
       ],
-      github: "TODO/vc-forgery-defense",
+      github: "w3c/vc-forgery-defense",
       localBiblio: {
         "VC-DATA-MODEL-2.0": {
           title:    "Verifiable Credentials Data Model 2.0",
@@ -73,9 +73,10 @@
           authors:  ["P. Leach", "M. Mealling", "R. Salz"],
           publisher: "IETF"
         },
-        "DI-QUANTUM-SAFE": {
-          title: "Quantum Safe Cryptosuites v0.3",
-          href: "https://www.w3.org/community/reports/credentials/CG-FINAL-di-quantum-safe-20260422/"
+        "VC-DI-QUANTUM-RESISTANT": {
+          title: "Data Integrity Quantum-Resistant Cryptosuites",
+          href: "https://github.com/w3c/vc-di-quantum-resistant",
+          publisher: "W3C Verifiable Credentials Working Group"
         }
       },
       maxTocLevel: 3,
@@ -98,14 +99,25 @@
     This specification describes a mechanism for <a>issuers</a> of
     <a data-cite="VC-DATA-MODEL-2.0#dfn-verifiable-credential">verifiable
     credentials</a> to publish indexed lists of compact cryptographic
-    fingerprints. Verifiers can use these lists to
+    witnesses. Verifiers can use these lists to
     confirm that a [=verifiable credential=] was genuinely issued by the claimed
     issuer — as distinct from a credential forged by an attacker who has
-    compromised the issuer's signing key. Because the fingerprint list is itself
+    compromised the issuer's signing key. Because the witness list is itself
     a verifiable credential, it can be signed with a different algorithm from
     the protected credentials, including post-quantum signature schemes. This
     makes the mechanism particularly valuable in scenarios where a conventional
     signing key has been compromised by a quantum-capable adversary.
+  </p>
+  <p>
+    This work is complementary to the
+    <a data-cite="VC-DI-QUANTUM-RESISTANT">Data Integrity Quantum-Resistant
+    Cryptosuites</a> and is motivated by the same threat: compromise of a
+    conventional signing key by a cryptographically relevant quantum computer.
+    Those cryptosuites let issuers secure <em>new</em> proofs with post-quantum
+    signatures; this specification lets an issuer establish post-quantum-backed
+    authenticity for credentials that were, or will be, signed with conventional
+    quantum-vulnerable algorithms, by publishing a witness list that is itself
+    signed with a post-quantum scheme.
   </p>
   <p>
     The specification defines a data model and algorithms for three usage
@@ -136,21 +148,34 @@
     <a data-cite="VC-BITSTRING-STATUS-LIST">Bitstring Status List</a>
     that allows an issuer to assert what subset of the credentials issued
     with their private key material they actually issued. This takes the form
-    of a <dfn>fingerprint list</dfn> that the issuer publishes alongside their
+    of a <dfn>witness list</dfn> that the issuer publishes alongside their
     credentials. For each credential issued, the issuer computes a short
-    cryptographic fingerprint derived from a random seed and the credential's
+    cryptographic witness derived from a random seed and the credential's
     position in the list. A verifier who fetches the list can confirm that 
-    the fingerprint of the credential they are verifying matches the fingerprint
+    the witness of the credential they are verifying matches the witness
     published by the issuer.
   </p>
   <p>
-    The fingerprint list is itself a <a>verifiable credential</a> and may be
+    The witness list is itself a <a>verifiable credential</a> and may be
     signed using a different digital signature algorithm than the credentials
-    on the list. Importantly, the fingerprint list may be signed with a
+    on the list. Importantly, the witness list may be signed with a
     quantum-resistant digital signature, such as those in the
     <a data-cite="DI-QUANTUM-SAFE">Quantum-Safe Data Integrity Cryptosuites</a>
     specification. In this way, an issuer can establish quantum-resistant authenticity
     for credentials issued with conventional and non-quantum-resistant digital signatures.
+  </p>
+  <p>
+    This specification is complementary to the
+    <a data-cite="VC-DI-QUANTUM-RESISTANT">Data Integrity Quantum-Resistant
+    Cryptosuites</a>. Both are responses to the same threat — compromise of
+    conventional signing keys, in particular by a cryptographically relevant
+    quantum computer. Quantum-resistant cryptosuites address the threat going
+    forward, producing proofs that remain unforgeable in a post-quantum
+    setting. A <a>witness list</a> addresses the installed base and the
+    transition period: it lets an issuer vouch, under a post-quantum signature,
+    for credentials that were already issued — or that must continue to be
+    issued — under conventional signatures, without re-issuing them. The two
+    mechanisms are intended to be used together.
   </p>
 
   <section id="design-goals" class="informative">
@@ -158,17 +183,17 @@
     <ul>
       <li><strong>Anti-forgery.</strong> Distinguish genuinely-issued credentials
         from forged ones in the event of key compromise</li>
-      <li><strong>Digital signature independence.</strong> Allow the fingerprint list to be
+      <li><strong>Digital signature independence.</strong> Allow the witness list to be
         signed with a digital signature scheme independent of that used on the credentials it
         covers.</li>
-      <li><strong>Compactness.</strong> Each fingerprint is a fixed number of bits
+      <li><strong>Compactness.</strong> Each witness is a fixed number of bits
         (default 128), making large lists practical to distribute.</li>
       <li><strong>Flexibility.</strong> Three usage modes cover integration with
         existing status list infrastructure, explicit per-credential references,
         and standalone deployments.</li>
       <li><strong>Privacy.</strong> The list reveals nothing about credential
-        contents; fingerprints are pseudorandom values, and
-        fingerprint lists are fixed-size and regularly re-randomized to
+        contents; witnesses are pseudorandom values, and
+        witness lists are fixed-size and regularly re-randomized to
         avoid leaking information about issuer processes.</li>
     </ul>
   </section>
@@ -177,15 +202,15 @@
     <h3>Usage Overview</h3>
     <p>
       At [=verifiable credential=] issuance time, an <a>issuer</a> uses a
-      UUID and a position index to derive a cryptographic fingerprint. A set
-      of these fingerprints are packed into an array and published together
-      as a <a>fingerprint list credential</a>. This credential is signed —
+      UUID and a position index to derive a cryptographic witness. A set
+      of these witnesses are packed into an array and published together
+      as a <a>witness list credential</a>. This credential is signed —
       optionally with a post-quantum algorithm — and
       published for verifiers to access.
     </p>
     <p>
       At verification time, a <a>verifier</a> obtains the
-      <a>fingerprint list credential</a>, re-derives the fingerprint for the
+      <a>witness list credential</a>, re-derives the witness for the
       credential they are verifying using the published
       seed and the credential's index, and compares it to the stored value.
       A mismatch indicates that the credential was not issued by the claimed
@@ -220,89 +245,88 @@
     [[VC-DATA-MODEL-2.0]] are used with the meanings defined there.
   </p>
   <dl class="termlist">
-    <dt><dfn class="export">fingerprint</dfn></dt>
+    <dt><dfn class="export">witness</dfn></dt>
     <dd>
       A fixed-length sequence of pseudorandom bits derived from a
-      <a>fingerprint seed</a> and a credential hash by computing
+      <a>witness seed</a> and a credential hash by computing
       <code>SHA-256(seedBytes || credentialHash)</code> and taking the most
-      significant <a>fingerprint length</a> bits of the output.
+      significant <a>witness length</a> bits of the output.
     </dd>
 
-    <dt><dfn class="export">fingerprint list</dfn></dt>
+    <dt><dfn class="export">witness list</dfn></dt>
     <dd>
-      An ordered sequence of <a>fingerprints</a> 
+      An ordered sequence of <a>witnesses</a> 
       packed into a contiguous bit array and encoded as a multibase string.
     </dd>
 
-    <dt><dfn class="export">fingerprint list credential</dfn></dt>
+    <dt><dfn class="export">witness list credential</dfn></dt>
     <dd>
-      A <a>verifiable credential</a> of type <code>FingerprintListCredential</code>
-      whose <code>credentialSubject</code> is of type <code>FingerprintList</code>
-      and contains a <a>fingerprint data</a> object.
+      A <a>verifiable credential</a> of type <code>WitnessListCredential</code>
+      whose <code>credentialSubject</code> is of type <code>WitnessList</code>
+      and carries the witness list properties directly.
     </dd>
 
-    <dt><dfn class="export">fingerprint list entry</dfn></dt>
+    <dt><dfn class="export">witness list entry</dfn></dt>
     <dd>
-      An object of type <code>FingerprintListEntry</code> that MAY appear in the
+      An object of type <code>WitnessListEntry</code> that MAY appear in the
       <code>credentialStatus</code> of a protected <a>verifiable credential</a>
       in <a>explicit mode</a>, linking the credential to its position in a
-      <a>fingerprint list credential</a>. The <a>fingerprint list credential</a>
-      URL is derived from the entry's <code>id</code> by stripping any fragment
-      identifier.
+      <a>witness list credential</a>, which it references through an explicit
+      <code>witnessListCredential</code> property.
     </dd>
 
-    <dt><dfn class="export">fingerprint seed</dfn></dt>
+    <dt><dfn class="export">witness seed</dfn></dt>
     <dd>
       A UUID v4 [[RFC4122]] value that serves as the secret salt for generating
-      all fingerprints in a list. The seed MUST be generated using a
+      all witnesses in a list. The seed MUST be generated using a
       cryptographically secure random number generator.
     </dd>
 
-    <dt><dfn class="export">fingerprint index</dfn></dt>
+    <dt><dfn class="export">witness index</dfn></dt>
     <dd>
       A positive integer (1-based) identifying a credential's position in the
-      <a>fingerprint list</a>.
+      <a>witness list</a>.
     </dd>
 
-    <dt><dfn class="export">fingerprint length</dfn></dt>
+    <dt><dfn class="export">witness length</dfn></dt>
     <dd>
-      The number of bits in each <a>fingerprint</a>. The default value is 128.
+      The number of bits in each <a>witness</a>. The default value is 128.
       Larger values decrease the probability of a false positive match; see
       <a href="#false-positive-rate"></a>.
     </dd>
 
-    <dt><dfn class="export">fingerprint count</dfn></dt>
+    <dt><dfn class="export">witness count</dfn></dt>
     <dd>
-      The total number of <a>fingerprints</a> in a <a>fingerprint list</a>.
+      The total number of <a>witnesses</a> in a <a>witness list</a>.
     </dd>
 
-    <dt><dfn class="export">encoded fingerprints</dfn></dt>
+    <dt><dfn class="export">encoded witnesses</dfn></dt>
     <dd>
       The <a data-cite="MULTIBASE">multibase</a>-encoded (base64url, prefix
-      <code>u</code>) packed bit array of all <a>fingerprints</a> in a
-      <a>fingerprint list</a>, typed as
+      <code>u</code>) packed bit array of all <a>witnesses</a> in a
+      <a>witness list</a>, typed as
       <code>https://w3id.org/security#multibase</code> in the JSON-LD context.
     </dd>
 
     <dt><dfn class="export">implicit mode</dfn></dt>
     <dd>
       A usage mode in which the protected credential contains no reference to
-      the fingerprint list; the list location and <a>fingerprint index</a> are
+      the witness list; the list location and <a>witness index</a> are
       inferred from the credential's existing <code>credentialStatus</code> entry,
-      and the status list index is reused as the <a>fingerprint index</a>.
+      and the status list index is reused as the <a>witness index</a>.
     </dd>
 
     <dt><dfn class="export">explicit mode</dfn></dt>
     <dd>
       A usage mode in which the protected credential contains a
-      <a>fingerprint list entry</a> in its <code>credentialStatus</code> that
-      directly references the <a>fingerprint list credential</a> and
-      <a>fingerprint index</a>.
+      <a>witness list entry</a> in its <code>credentialStatus</code> that
+      directly references the <a>witness list credential</a> and
+      <a>witness index</a>.
     </dd>
 
     <dt><dfn class="export">standalone mode</dfn></dt>
     <dd>
-      A usage mode in which the <a>fingerprint index</a> allocation is defined
+      A usage mode in which the <a>witness index</a> allocation is defined
       by the application or use case, independent of any status list
       infrastructure.
     </dd>
@@ -315,41 +339,41 @@
 <section id="data-model">
   <h2>Data Model</h2>
 
-  <section id="fingerprint-list-credential">
-    <h3>Fingerprint List Credential</h3>
+  <section id="witness-list-credential">
+    <h3>Witness List Credential</h3>
     <p>
-      A <a>fingerprint list credential</a> is a
+      A <a>witness list credential</a> is a
       <a data-cite="VC-DATA-MODEL-2.0#dfn-verifiable-credential">verifiable
       credential</a> whose <code>credentialSubject</code> is of type
-      <code>FingerprintList</code> and contains a <code>fingerprintData</code>
-      object encoding the <a>fingerprint list</a>. Issuers SHOULD use a
+      <code>WitnessList</code> and carries the <a>witness list</a> properties
+      (<code>witnessSeed</code>, <code>witnessLength</code>,
+      <code>witnessCount</code>, and <code>encodedWitnesses</code>) directly. Issuers SHOULD use a
       separate key pair — and MAY use a post-quantum signature scheme — to
-      sign the fingerprint list credential, since the protection it provides
+      sign the witness list credential, since the protection it provides
       is only meaningful if it can be verified after the ordinary signing key
       has been compromised.
     </p>
     <p>
       The <code>type</code> array of the credential MUST include
-      <code>FingerprintListCredential</code>.
+      <code>WitnessListCredential</code>.
     </p>
 
-    <pre class="example" title="Fingerprint List Credential">
+    <pre class="example" title="Witness List Credential">
 {
   "@context": [
     "https://www.w3.org/ns/credentials/v2",
     "https://w3id.org/vc-forgery-defense/v1rc1"
   ],
-  "id": "https://issuer.example/fingerprints/1",
-  "type": ["VerifiableCredential", "FingerprintListCredential"],
+  "id": "https://issuer.example/witnesses/1",
+  "type": ["VerifiableCredential", "WitnessListCredential"],
   "issuer": "did:example:issuer",
   "validFrom": "2024-01-15T00:00:00Z",
   "credentialSubject": {
-    "type": "FingerprintList",
-    "fingerprintSeed": "26ea4078-968d-4d98-aba7-695610c0dfb6",
-    "fingerprintLength": 128,
-    "fingerprintCount": 131072,
-    "encodedFingerprints": "uQYF16SSSbR_LrMZFbFvbGkn8B7ggEZtov3KVL..."
-    }
+    "type": "WitnessList",
+    "witnessSeed": "26ea4078-968d-4d98-aba7-695610c0dfb6",
+    "witnessLength": 128,
+    "witnessCount": 131072,
+    "encodedWitnesses": "uQYF16SSSbR_LrMZFbFvbGkn8B7ggEZtov3KVL..."
   },
   "proof": {
     "type": "DataIntegrityProof",
@@ -362,87 +386,95 @@
 }
     </pre>
     <p>
-When <code>FingerprintListCredentials</code> are distributed by an issuer
+When <code>WitnessListCredentials</code> are distributed by an issuer
 via a space-constrained medium (such as over the web for large credentials),
 it is RECOMMENDED that they are <a href="https://www.w3.org/TR/cbor-ld-10/">CBOR-LD</a>
 encoded and transmitted as bytes.
     </p>
 
-    <section id="fingerprint-data-properties">
-      <h4>Fingerprint Data Properties</h4>
+    <section id="witness-list-properties">
+      <h4>Witness List Properties</h4>
       <p>
-        The <code>fingerprintData</code> object within a
-        <code>FingerprintList</code> subject MUST contain the following
-        properties.
+        The <code>credentialSubject</code> of a <code>WitnessList</code>
+        MUST contain the following properties directly.
       </p>
       <dl>
-        <dt><dfn>fingerprintSeed</dfn></dt>
+        <dt><dfn>witnessSeed</dfn></dt>
         <dd>
           REQUIRED. A UUID v4 string [[RFC4122]] used as the
-          <a>fingerprint seed</a>. Implementations MUST
-          generate a new <a>fingerprintSeed</a> value each
-          time they issue a <a>FingerprintListCredential</a>.
+          <a>witness seed</a>. Implementations MUST
+          generate a new <a>witnessSeed</a> value each
+          time they issue a <a>WitnessListCredential</a>.
         </dd>
 
-        <dt><dfn>fingerprintLength</dfn></dt>
+        <dt><dfn>witnessLength</dfn></dt>
         <dd>
           REQUIRED. A positive integer specifying the number of bits per
-          <a>fingerprint</a>. MUST be at least 32. SHOULD be at least 128.
+          <a>witness</a>. MUST be at least 32. SHOULD be at least 128.
           Default is 128.
         </dd>
 
-        <dt><dfn>fingerprintCount</dfn></dt>
+        <dt><dfn>witnessCount</dfn></dt>
         <dd>
           REQUIRED. A positive integer specifying the total number of
-          fingerprints in the list, determining the expected length of the
-          <a>encoded fingerprints</a> value.
+          witnesses in the list, determining the expected length of the
+          <a>encoded witnesses</a> value.
           Noting that group privacy depends on sufficiently large
-          <a>fingerprintCount</a>, implementations MUST choose a value
+          <a>witnessCount</a>, implementations MUST choose a value
           greater than or equal to 131072. 
         </dd>
 
-        <dt><dfn>encodedFingerprints</dfn></dt>
+        <dt><dfn>encodedWitnesses</dfn></dt>
         <dd>
           REQUIRED. A <a data-cite="MULTIBASE">multibase</a>-encoded string
           (base64url, prefix <code>u</code>), typed as
           <code>https://w3id.org/security#multibase</code>, representing the
-          packed bit array of all <a>fingerprints</a>. The fingerprint for
-          <a>fingerprint index</a> <em>i</em> occupies bits
-          <code>(i − 1) × fingerprintLength</code> through
-          <code>i × fingerprintLength − 1</code> (inclusive) in
+          packed bit array of all <a>witnesses</a>. The witness for
+          <a>witness index</a> <em>i</em> occupies bits
+          <code>(i − 1) × witnessLength</code> through
+          <code>i × witnessLength − 1</code> (inclusive) in
           most-significant-bit-first order.
         </dd>
       </dl>
     </section>
   </section>
 
-  <section id="fingerprint-list-entry">
-    <h3>Fingerprint List Entry</h3>
+  <section id="witness-list-entry">
+    <h3>Witness List Entry</h3>
     <p>
       When used in <a>explicit mode</a>, a protected <a>verifiable
-      credential</a> MAY include a <a>fingerprint list entry</a> in its
+      credential</a> MAY include a <a>witness list entry</a> in its
       <code>credentialStatus</code> array (or as its sole
       <code>credentialStatus</code> value).
     </p>
     <p>
-      The <code>type</code> of the entry MUST be <code>FingerprintListEntry</code>.
-      The entry's <code>id</code> MUST be a URL whose base (the portion before
-      any fragment identifier) dereferences to the <a>fingerprint list
-      credential</a> for this credential. This convention allows verifiers to
-      locate the list from the entry alone without requiring an additional
-      URL property.
+      The <code>type</code> of the entry MUST be <code>WitnessListEntry</code>.
+      Following the pattern of
+      <a data-cite="VC-BITSTRING-STATUS-LIST">Bitstring Status List</a>'s
+      <code>statusListCredential</code> property, the entry references its
+      <a>witness list credential</a> through an explicit
+      <code>witnessListCredential</code> property whose value is the URL of
+      that credential. The entry's <code>id</code>, if present, is an OPTIONAL
+      unique identifier for the entry and is not used to locate the list.
     </p>
 
     <dl>
-      <dt><dfn>fingerprintIndex</dfn></dt>
+      <dt><dfn>witnessListCredential</dfn></dt>
       <dd>
-        REQUIRED. A positive integer (0-based) specifying the position of this
-        credential's <a>fingerprint</a> in the referenced list. MUST be greater
-        than 0 and MUST NOT exceed <code>fingerprintCount</code>.
+        REQUIRED. A URL that dereferences to the <a>witness list
+        credential</a> for this credential. This property is the analogue of
+        <code>statusListCredential</code> in
+        <a data-cite="VC-BITSTRING-STATUS-LIST">Bitstring Status List</a>.
+      </dd>
+      <dt><dfn>witnessIndex</dfn></dt>
+      <dd>
+        REQUIRED. A positive integer (1-based) specifying the position of this
+        credential's <a>witness</a> in the referenced list. MUST be greater
+        than 0 and MUST NOT exceed <code>witnessCount</code>.
       </dd>
     </dl>
 
-    <pre class="example" title="Credential with explicit Fingerprint List Entry alongside Bitstring Status">
+    <pre class="example" title="Credential with explicit Witness List Entry alongside Bitstring Status">
 {
   "@context": [
     "https://www.w3.org/ns/credentials/v2",
@@ -462,9 +494,9 @@ encoded and transmitted as bytes.
       "statusListCredential": "https://issuer.example/status/1"
     },
     {
-      "type": "FingerprintListEntry",
-      "fingerprintList": "https://issuer.example/fingerprints/1",
-      "fingerprintIndex": 94567
+      "type": "WitnessListEntry",
+      "witnessListCredential": "https://issuer.example/witnesses/1",
+      "witnessIndex": 94567
     }
   ],
   "credentialSubject": {
@@ -483,14 +515,14 @@ encoded and transmitted as bytes.
 <section id="algorithms">
   <h2>Algorithms</h2>
 
-  <section id="generate-fingerprint-list">
-    <h3>Generate Fingerprint List</h3>
+  <section id="generate-witness-list">
+    <h3>Generate Witness List</h3>
     <p>
-      The following algorithm generates a <a>fingerprint list</a> for a set
+      The following algorithm generates a <a>witness list</a> for a set
       of <em>N</em> credential hashes. Inputs: an array of <em>N</em> hashes,
-      in order of their desired <a>fingerprintIndex</a> values,
-      and the <a>fingerprint length</a> <em>b</em> (default 128). Outputs: a
-      <a>fingerprint seed</a> and <a>encoded fingerprints</a>.
+      in order of their desired <a>witnessIndex</a> values,
+      and the <a>witness length</a> <em>b</em> (default 128). Outputs: a
+      <a>witness seed</a> and <a>encoded witnesses</a>.
     </p>
     <ol class="algorithm">
       <li>
@@ -514,49 +546,49 @@ encoded and transmitted as bytes.
             Let <em>hash</em> be the output of SHA-256 [[FIPS-180-4]] applied
             to the concatenation <em>seedBytes || msg</em>.
           </li>
-          <li>Let <em>fp</em> be the most significant <em>b</em> bits of
+          <li>Let <em>w</em> be the most significant <em>b</em> bits of
             <em>hash</em>.</li>
           <li>
-            Write <em>fp</em> into <em>data</em> at bit offset
+            Write <em>w</em> into <em>data</em> at bit offset
             <code>(i − 1) × b</code>, most-significant-bit first.
           </li>
         </ol>
       </li>
       <li>
-        Let <em>encodedFingerprints</em> be the multibase-base64url encoding
+        Let <em>encodedWitnesses</em> be the multibase-base64url encoding
         of <em>data</em>, prepended with the prefix character <code>u</code>
         [[MULTIBASE]].
       </li>
-      <li>Return <em>seed</em> and <em>encodedFingerprints</em>.</li>
+      <li>Return <em>seed</em> and <em>encodedWitnesses</em>.</li>
     </ol>
   </section>
 
-  <section id="generate-fingerprint-list-credential">
-    <h3>Generate Fingerprint List Credential</h3>
+  <section id="generate-witness-list-credential">
+    <h3>Generate Witness List Credential</h3>
     <p>
       The following algorithm wraps the output of
-      <a href="#generate-fingerprint-list">Generate Fingerprint List</a> into
+      <a href="#generate-witness-list">Generate Witness List</a> into
       a signed verifiable credential.
     </p>
     <ol class="algorithm">
       <li>
-        Run <a href="#generate-fingerprint-list">Generate Fingerprint List</a>
+        Run <a href="#generate-witness-list">Generate Witness List</a>
         with inputs <em>N</em> and <em>b</em>, producing <em>seed</em> and
-        <em>encodedFingerprints</em>.
+        <em>encodedWitnesses</em>.
       </li>
       <li>
         Construct an unsigned credential with:
         <ul>
-          <li><code>type</code> including <code>FingerprintListCredential</code></li>
-          <li><code>credentialSubject.type</code> set to <code>FingerprintList</code></li>
-          <li><code>credentialSubject.fingerprintData.fingerprintSeed</code>
+          <li><code>type</code> including <code>WitnessListCredential</code></li>
+          <li><code>credentialSubject.type</code> set to <code>WitnessList</code></li>
+          <li><code>credentialSubject.witnessSeed</code>
             set to <em>seed</em></li>
-          <li><code>credentialSubject.fingerprintData.fingerprintLength</code>
+          <li><code>credentialSubject.witnessLength</code>
             set to <em>b</em></li>
-          <li><code>credentialSubject.fingerprintData.fingerprintCount</code>
+          <li><code>credentialSubject.witnessCount</code>
             set to <em>N</em></li>
-          <li><code>credentialSubject.fingerprintData.encodedFingerprints</code>
-            set to <em>encodedFingerprints</em></li>
+          <li><code>credentialSubject.encodedWitnesses</code>
+            set to <em>encodedWitnesses</em></li>
         </ul>
       </li>
       <li>
@@ -569,45 +601,45 @@ encoded and transmitted as bytes.
     </ol>
   </section>
 
-  <section id="verify-fingerprint">
-    <h3>Verify a Credential Fingerprint</h3>
+  <section id="verify-witness">
+    <h3>Verify a Credential Witness</h3>
     <p>
-      The following algorithm verifies that a given credential's fingerprint
-      is valid. Inputs: the resolved <a>fingerprint list credential</a>, a credential
-      hash, and the <a>fingerprint index</a> <em>i</em>.
+      The following algorithm verifies that a given credential's witness
+      is valid. Inputs: the resolved <a>witness list credential</a>, a credential
+      hash, and the <a>witness index</a> <em>i</em>.
     </p>
     <ol class="algorithm">
       <li>
-        Verify all proofs on the <a>fingerprint list credential</a>. If any
+        Verify all proofs on the <a>witness list credential</a>. If any
         proof fails, return an error.
       </li>
       <li>
-        Let <em>fpData</em> be
-        <code>credentialSubject.fingerprintData</code>.
+        Let <em>subject</em> be the witness list credential's
+        <code>credentialSubject</code>.
       </li>
-      <li>Let <em>seed</em> be <em>fpData</em><code>.fingerprintSeed</code>.</li>
-      <li>Let <em>b</em> be <em>fpData</em><code>.fingerprintLength</code>.</li>
-      <li>Let <em>N</em> be <em>fpData</em><code>.fingerprintCount</code>.</li>
+      <li>Let <em>seed</em> be <em>subject</em><code>.witnessSeed</code>.</li>
+      <li>Let <em>b</em> be <em>subject</em><code>.witnessLength</code>.</li>
+      <li>Let <em>N</em> be <em>subject</em><code>.witnessCount</code>.</li>
       <li>
         If <em>i</em> &lt; 1 or <em>i</em> &gt; <em>N</em>, return an error
         indicating the index is out of range.
       </li>
       <li>
-        Let <em>encodedFingerprints</em> be
-        <em>fpData</em><code>.encodedFingerprints</code>.
+        Let <em>encodedWitnesses</em> be
+        <em>subject</em><code>.encodedWitnesses</code>.
       </li>
       <li>
-        Verify that <em>encodedFingerprints</em> begins with the character
+        Verify that <em>encodedWitnesses</em> begins with the character
         <code>u</code>. If not, return an error.
       </li>
       <li>
         Let <em>data</em> be the result of base64url-decoding the substring of
-        <em>encodedFingerprints</em> after the first character.
+        <em>encodedWitnesses</em> after the first character.
       </li>
       <li>
         Extract bits at offset <code>(i − 1) × b</code> through
         <code>i × b − 1</code> from <em>data</em>, most-significant-bit first.
-        Let this be <em>storedFP</em>.
+        Let this be <em>storedW</em>.
       </li>
       <li>
         Let <em>seedBytes</em> be the 16-byte representation of <em>seed</em>
@@ -622,11 +654,11 @@ encoded and transmitted as bytes.
         <em>seedBytes || msg</em>.
       </li>
       <li>
-        Let <em>computedFP</em> be the most significant <em>b</em> bits of
+        Let <em>computedW</em> be the most significant <em>b</em> bits of
         <em>hash</em>.
       </li>
       <li>
-        If <em>storedFP</em> equals <em>computedFP</em>, return
+        If <em>storedW</em> equals <em>computedW</em>, return
         <code>valid</code>. Otherwise return <code>invalid</code>.
       </li>
     </ol>
@@ -643,38 +675,38 @@ encoded and transmitted as bytes.
     <h3>Implicit Mode</h3>
     <p>
       In <a>implicit mode</a>, the protected credential is unmodified. No
-      reference to the fingerprint list appears in the credential itself. The
-      verifier locates the fingerprint list using out-of-band information —
+      reference to the witness list appears in the credential itself. The
+      verifier locates the witness list using out-of-band information —
       typically derived from the credential's existing
       <code>credentialStatus</code> entry — and reuses the status list index
-      as the <a>fingerprint index</a>.
+      as the <a>witness index</a>.
     </p>
     <p>This mode REQUIRES that:</p>
     <ul>
       <li>
         The protected credential has a <code>BitstringStatusListEntry</code>
         (or equivalent) whose index corresponds 1:1 to a position in the
-        fingerprint list.
+        witness list.
       </li>
       <li>
         The issuer publishes a discovery mechanism — for example, a well-known
         endpoint or an entry in their DID document — that maps a given status
-        list URL to the corresponding <a>fingerprint list credential</a> URL.
+        list URL to the corresponding <a>witness list credential</a> URL.
       </li>
     </ul>
 
-    <pre class="example" title="Resolving fingerprint list in implicit mode">
+    <pre class="example" title="Resolving witness list in implicit mode">
 // Protected credential has:
 //   credentialStatus.statusListCredential = "https://issuer.example/status/1"
 //   credentialStatus.statusListIndex      = "94567"
 
-// Verifier discovers fingerprint list URL from issuer metadata:
-// GET https://issuer.example/.well-known/fingerprint-lists
+// Verifier discovers witness list URL from issuer metadata:
+// GET https://issuer.example/.well-known/witness-lists
 // -> { "https://issuer.example/status/1":
-//      "https://issuer.example/fingerprints/1" }
+//      "https://issuer.example/witnesses/1" }
 
-// Fingerprint index = 94567 (same as status list index)
-// Run: Verify a Credential Fingerprint with i = 94567
+// Witness index = 94567 (same as status list index)
+// Run: Verify a Credential Witness with i = 94567
     </pre>
   </section>
 
@@ -682,15 +714,16 @@ encoded and transmitted as bytes.
     <h3>Explicit Mode</h3>
     <p>
       In <a>explicit mode</a>, the protected credential contains a
-      <a>fingerprint list entry</a> in its <code>credentialStatus</code>. The
-      entry's <code>id</code> encodes the <a>fingerprint list credential</a>
-      URL as its base URL, and <code>fingerprintIndex</code> specifies the
-      1-based position in the list. No discovery mechanism is required.
+      <a>witness list entry</a> in its <code>credentialStatus</code>. The
+      entry's <code>witnessListCredential</code> property gives the
+      <a>witness list credential</a> URL, and <code>witnessIndex</code>
+      specifies the 1-based position in the list. No discovery mechanism is
+      required.
     </p>
     <p>
       Explicit mode MAY coexist with other <code>credentialStatus</code>
       entries (such as a <code>BitstringStatusListEntry</code> for revocation).
-      If both are present, <code>fingerprintIndex</code> need not equal the
+      If both are present, <code>witnessIndex</code> need not equal the
       status list index.
     </p>
 
@@ -699,16 +732,16 @@ encoded and transmitted as bytes.
       <ol class="algorithm">
         <li>
           Locate a <code>credentialStatus</code> entry of type
-          <code>FingerprintListEntry</code>.
+          <code>WitnessListEntry</code>.
         </li>
         <li>
-          Derive the <a>fingerprint list credential</a> URL by stripping any
-          fragment identifier from the entry's <code>id</code>.
+          Let the <a>witness list credential</a> URL be the value of the
+          entry's <code>witnessListCredential</code> property.
         </li>
-        <li>Dereference that URL to obtain the fingerprint list credential.</li>
+        <li>Dereference that URL to obtain the witness list credential.</li>
         <li>
-          Run <a href="#verify-fingerprint">Verify a Credential Fingerprint</a>
-          using the value of <code>fingerprintIndex</code> as <em>i</em>.
+          Run <a href="#verify-witness">Verify a Credential Witness</a>
+          using the value of <code>witnessIndex</code> as <em>i</em>.
         </li>
       </ol>
     </section>
@@ -717,10 +750,10 @@ encoded and transmitted as bytes.
   <section id="standalone-mode">
     <h3>Standalone Mode</h3>
     <p>
-      In <a>standalone mode</a>, the <a>fingerprint list</a> is used
+      In <a>standalone mode</a>, the <a>witness list</a> is used
       independently of any status list infrastructure. The allocation of
-      <a>fingerprint indices</a> to credentials is defined by the specific
-      application or use case. The fingerprint list credential MAY be
+      <a>witness indices</a> to credentials is defined by the specific
+      application or use case. The witness list credential MAY be
       referenced from credentials, application-layer records, or external
       registries — the reference mechanism is out of scope for this
       specification.
@@ -740,13 +773,13 @@ encoded and transmitted as bytes.
     <p>
       A quantum-capable adversary can recover the private key corresponding to
       a conventional (e.g., ECDSA) public key. If the issuer has
-      signed the <a>fingerprint list credential</a> with a post-quantum
-      signature scheme, a verifier can still trust the fingerprint list even
+      signed the <a>witness list credential</a> with a post-quantum
+      signature scheme, a verifier can still trust the witness list even
       after the signing key for the credentials on it has been broken, provided the
       post-quantum key remains secure.
     </p>
     <p>
-      Issuers SHOULD sign the fingerprint list credential with a post-quantum
+      Issuers SHOULD sign the witness list credential with a post-quantum
       signature scheme whenever the credentials it covers are of significant
       value or long validity.
     </p>
@@ -755,20 +788,21 @@ encoded and transmitted as bytes.
   <section id="seed-confidentiality">
     <h3>Seed Confidentiality</h3>
     <p>
-      The <a>fingerprint seed</a> appears in <code>fingerprintData</code> and
-      is visible to any party who obtains the fingerprint list credential.
-      This is by design — verifiers need the seed to recompute fingerprints.
+      The <a>witness seed</a> appears in the witness list credential's
+      <code>credentialSubject</code> and
+      is visible to any party who obtains the witness list credential.
+      This is by design — verifiers need the seed to recompute witnesses.
       Issuers who wish to restrict verification to a specific set of verifiers
-      SHOULD limit distribution of the fingerprint list credential accordingly.
+      SHOULD limit distribution of the witness list credential accordingly.
     </p>
   </section>
 
   <section id="false-positive-rate">
     <h3>False Positive Rate</h3>
     <p>
-A forged credential at index <em>i</em> passes fingerprint verification
+A forged credential at index <em>i</em> passes witness verification
 with probability 2<sup>−<em>b</em></sup>, where <em>b</em> is the
-<a>fingerprint length</a>. At the default of <em>b</em> = 128, this
+<a>witness length</a>. At the default of <em>b</em> = 128, this
 probability is approximately 2.9 × 10<sup>−39</sup>.
     </p>
     <p>
@@ -776,50 +810,50 @@ probability is approximately 2.9 × 10<sup>−39</sup>.
       minimum of 64 is RECOMMENDED for credentials of significant value.
     </p>
     <p>
-Fingerprints SHOULD be computed in a way that is generally collision resistant,
+Witnesses SHOULD be computed in a way that is generally collision resistant,
 but they MUST be computed in a way that is second-preimage resistant.
 
     </p>
   </section>
 
   <section id="list-integrity">
-    <h3>Fingerprint List Integrity</h3>
+    <h3>Witness List Integrity</h3>
     <p>
-      Verifiers MUST verify the proof on the <a>fingerprint list credential</a>
-      before trusting its contents. Verifiers SHOULD cache resolved fingerprint
+      Verifiers MUST verify the proof on the <a>witness list credential</a>
+      before trusting its contents. Verifiers SHOULD cache resolved witness
       list credentials for their validity period to reduce network exposure and
       denial-of-service risk.
     </p>
   </section>
 
-  <section id="list-integrity">
+  <section id="issuer-information-leaks">
     <h3>Issuer Information Leaks</h3>
     <p>
-Using <a>fingerprintCount</a> exactly sized to how many issued
+Using <a>witnessCount</a> exactly sized to how many issued
 [=verifiable credentials=] the list covers leaks information about issuer
 processes in two ways:
       <ul>
         <li>
-The total number of fingerprints at a moment in time tells an attacker
+The total number of witnesses at a moment in time tells an attacker
 how many issued VCs exist at that moment in time.
         </li>
         <li>
-Tracking total fingerprints over time tells an attacker how
+Tracking total witnesses over time tells an attacker how
 many VCs are being issued per unit time.
         </li>
       </ul>
     </p>
     <p>
-To mitigate the first leak, issuers SHOULD use fixed <a>fingerprintCount</a>
-values, such that across all fingerprint lists the total number of fingerprints
-does not change, with arbitrary data fingerprint placeholders being replaced
-by fingerprints that correspond to VCs over time.
+To mitigate the first leak, issuers SHOULD use fixed <a>witnessCount</a>
+values, such that across all witness lists the total number of witnesses
+does not change, with arbitrary data witness placeholders being replaced
+by witnesses that correspond to VCs over time.
     </p>
     <p>
 This is sufficient to mitigate the first leak - however, an attacker still could
-track how many fingerprints are "real" and how many VCs are being issued by tracking
-what fingerprint values change over time. To address this, issuers MUST regenerate
-the random fingerprint seed each time they update a <a>FingerprintListCredential</a>.
+track how many witnesses are "real" and how many VCs are being issued by tracking
+what witness values change over time. To address this, issuers MUST regenerate
+the random witness seed each time they update a <a>WitnessListCredential</a>.
     </p>
  
   </section>
@@ -827,11 +861,50 @@ the random fingerprint seed each time they update a <a>FingerprintListCredential
   <section id="rollback">
     <h3>List Replacement and Rollback</h3>
     <p>
-      An attacker who can replace the published fingerprint list credential
+      An attacker who can replace the published witness list credential
       with a modified version can bypass the anti-forgery mechanism. Issuers
-      MUST publish fingerprint list credentials over integrity-protected
+      MUST publish witness list credentials over integrity-protected
       channels and SHOULD use short validity periods combined with frequent
       re-issuance.
+    </p>
+  </section>
+
+  <section id="issuer-repudiation">
+    <h3>Issuer Repudiation via Witness Replacement</h3>
+    <p>
+      The issuer is the sole author of the <a>witness list credential</a>,
+      and is REQUIRED to regenerate the <a>witness seed</a> each time the
+      list is updated (see <a href="#issuer-information-leaks"></a>). An issuer
+      can therefore <em>repudiate</em> a credential it previously issued by
+      publishing a new <a>witness list credential</a> in which that
+      credential's <a>witness</a> is absent or altered: a verifier who
+      recomputes the <a>witness</a> against the latest list obtains a
+      mismatch and rejects an otherwise genuine credential. Unlike forgery,
+      this behavior is available to the legitimate issuer and cannot be
+      prevented by the mechanism alone, because every published list is a
+      validly signed credential.
+    </p>
+    <p>
+      Relying parties that require evidence of issuance to survive later
+      repudiation SHOULD retain (cache or archive) the
+      <a>witness list credentials</a> they relied upon, together with their
+      proofs and validity periods. Because each
+      <a>witness list credential</a> is itself a signed
+      <a>verifiable credential</a> with a <code>validFrom</code> value, a
+      credential that verified against a list published <em>before</em> the
+      repudiation can still be shown to have been genuine as of that earlier
+      list — the cached, signed list is durable evidence that the issuer
+      attested to the credential at that time. Independent archival,
+      notarization, or transparency-log witnessing of published lists
+      strengthens this guarantee by making the issuer's published history
+      non-repudiable.
+    </p>
+    <p>
+      This caching requirement is in tension with the seed re-randomization
+      mandated in <a href="#issuer-information-leaks"></a>: it is the
+      <em>specific signed list version</em> that must be preserved, not merely
+      the current <a>witness</a> value, since that value is expected to
+      change on every update.
     </p>
   </section>
 </section>
@@ -845,11 +918,11 @@ the random fingerprint seed each time they update a <a>FingerprintListCredential
   <section id="group-privacy">
     <h3>Group Privacy and List Size</h3>
     <p>
-      The <code>fingerprintCount</code> value reveals the maximum number of
+      The <code>witnessCount</code> value reveals the maximum number of
       credentials in a batch. Issuers MUST use large set sizes (at least
       131072 entries) so that individual holders cannot be identified by their
       position in the list. All slots in such a set must be filled, whether or
-      not the hash used to create the fingerprint corresponds to a
+      not the hash used to create the witness corresponds to a
       verifiable credential.
     </p>
   </section>
@@ -857,10 +930,10 @@ the random fingerprint seed each time they update a <a>FingerprintListCredential
   <section id="correlation">
     <h3>Correlation Risk</h3>
     <p>
-      Fetching the <a>fingerprint list credential</a> creates a network request
+      Fetching the <a>witness list credential</a> creates a network request
       that may reveal to the host that verification is occurring. Verifiers
-      SHOULD cache fingerprint list credentials and MAY use privacy-preserving
-      network transports when fetching lists. Issuers SHOULD serve fingerprint
+      SHOULD cache witness list credentials and MAY use privacy-preserving
+      network transports when fetching lists. Issuers SHOULD serve witness
       lists through CDNs or content-addressed systems to reduce correlation
       capability.
     </p>
@@ -869,11 +942,12 @@ the random fingerprint seed each time they update a <a>FingerprintListCredential
   <section id="seed-exposure">
     <h3>Seed Exposure in Explicit Mode</h3>
     <p>
-      In <a>explicit mode</a>, the URL of the fingerprint list credential is
-      encoded in the <code>FingerprintListEntry</code> <code>id</code> and is
+      In <a>explicit mode</a>, the URL of the witness list credential is
+      present in the <code>WitnessListEntry</code>
+      <code>witnessListCredential</code> property and is
       visible to any party who holds the protected credential. Issuers who
       consider the existence of other credentials sensitive SHOULD restrict
-      access to the fingerprint list or use <a>implicit mode</a>.
+      access to the witness list or use <a>implicit mode</a>.
     </p>
   </section>
 </section>
@@ -887,7 +961,11 @@ the random fingerprint seed each time they update a <a>FingerprintListCredential
     This specification defines a JSON-LD context at
     <a href="https://w3id.org/vc-forgery-defense/v1rc1">
       https://w3id.org/vc-forgery-defense/v1rc1
-    </a>. The context is reproduced below for reference.
+    </a>. The context defines no namespace prefixes; every term expands to
+    an absolute IRI under
+    <code>https://w3id.org/vc-forgery-defense#</code> (the context document
+    itself remains versioned at the URL above). The context is
+    reproduced below for reference.
   </p>
   <pre class="example nohighlight" title="Forgery Defense JSON-LD Context (v1rc1)">
 {
@@ -895,43 +973,37 @@ the random fingerprint seed each time they update a <a>FingerprintListCredential
     "@protected": true,
     "id":   "@id",
     "type": "@type",
-    "fl":  "https://w3id.org/vc-forgery-defense/v1rc1#",
-    "xsd": "http://www.w3.org/2001/XMLSchema#",
 
-    "FingerprintListCredential": "fl:FingerprintListCredential",
-    "FingerprintList":           "fl:FingerprintList",
-    "FingerprintListEntry":          "fl:FingerprintListEntry",
+    "WitnessListCredential": "https://w3id.org/vc-forgery-defense#WitnessListCredential",
+    "WitnessList":           "https://w3id.org/vc-forgery-defense#WitnessList",
+    "WitnessListEntry":      "https://w3id.org/vc-forgery-defense#WitnessListEntry",
 
-    "fingerprintData": {
-      "@id": "fl:fingerprintData"
+    "witnessSeed": {
+      "@id": "https://w3id.org/vc-forgery-defense#witnessSeed"
     },
-    "fingerprintSeed": {
-      "@id": "fl:fingerprintSeed"
-    },
-    "encodedFingerprints": {
-      "@id":   "fl:encodedFingerprints",
+    "encodedWitnesses": {
+      "@id":   "https://w3id.org/vc-forgery-defense#encodedWitnesses",
       "@type": "https://w3id.org/security#multibase"
     },
-    "fingerprintLength": {
-      "@id":   "fl:fingerprintBits",
-      "@type": "xsd:integer"
+    "witnessLength": {
+      "@id":   "https://w3id.org/vc-forgery-defense#witnessLength",
+      "@type": "http://www.w3.org/2001/XMLSchema#integer"
     },
-    "fingerprintCount": {
-      "@id":   "fl:fingerprintCount",
-      "@type": "xsd:integer"
+    "witnessCount": {
+      "@id":   "https://w3id.org/vc-forgery-defense#witnessCount",
+      "@type": "http://www.w3.org/2001/XMLSchema#integer"
     },
-    "fingerprintIndex": {
-      "@id":   "fl:fingerprintIndex",
-      "@type": "xsd:integer"
+    "witnessIndex": {
+      "@id":   "https://w3id.org/vc-forgery-defense#witnessIndex",
+      "@type": "http://www.w3.org/2001/XMLSchema#integer"
+    },
+    "witnessListCredential": {
+      "@id":   "https://w3id.org/vc-forgery-defense#witnessListCredential",
+      "@type": "@id"
     }
   }
 }
   </pre>
-  <p class="note">
-    The JSON term <code>fingerprintLength</code> maps to the IRI
-    <code>fl:fingerprintBits</code>. A future context version may align the
-    term name with its IRI local name.
-  </p>
 </section>
 
 </body>
